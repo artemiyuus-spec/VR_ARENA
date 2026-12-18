@@ -13,21 +13,24 @@ from aiogram.types import (
 
 # ================= НАСТРОЙКИ =================
 BOT_TOKEN = "9164613239:AAG27egyUueADC66GrxYtpiHZFGpf1E8_F8"
-ADMIN_ID = 1848401238
+GROUP_ID = -1005621877844  # Чат для заявок
+ADMIN_ID = 1848401238      # Твой личный ID для команд /base и /send
 DB_FILE = "guests_base.csv"
 # =============================================
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
+
 class BookingState(StatesGroup):
     waiting_for_date = State()
     waiting_for_phone = State()
 
+
 class BroadcastState(StatesGroup):
     waiting_for_text = State()
 
-# Сохранение гостя в Excel/CSV базу
+
 def save_guest(user: types.User, source: str = "Прямой вход"):
     file_exists = os.path.isfile(DB_FILE)
     existing_ids = set()
@@ -51,7 +54,7 @@ def save_guest(user: types.User, source: str = "Прямой вход"):
                 datetime.now().strftime("%d.%m.%Y %H:%M")
             ])
 
-# Клавиатуры
+
 def main_menu_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🧮 Рассчитать праздник", callback_data="calc_start")],
@@ -60,12 +63,13 @@ def main_menu_kb():
         [InlineKeyboardButton(text="📍 Адрес и контакты", callback_data="contacts")]
     ])
 
+
 def back_to_menu_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🏠 В главное меню", callback_data="main_menu")]
     ])
 
-# Старт и обработка QR-метки (?start=club)
+
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message, command: CommandObject, state: FSMContext):
     await state.clear()
@@ -74,30 +78,28 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
     if args == "club":
         save_guest(message.from_user, source="QR в клубе")
         text = (
-            "Привет! Рады видеть тебя в **VR Arena**! 🎉\n\n"
-            "Покажи этот экран администратору прямо сейчас, чтобы забрать **+15 минут игры в подарок** "
+            "Привет! Рады видеть тебя в VR Arena! 🎉\n\n"
+            "Покажи этот экран администратору прямо сейчас, чтобы забрать +15 минут игры в подарок "
             "(за сторис с отметкой @vrarena_tyumen или отзыв с фото на 2ГИС / Яндекс Картах).\n\n"
             "А ещё мы сохранили твой контакт в закрытый список друзей клуба — будем присылать сюда "
             "секретные скидки на горящие окна!"
         )
-        await message.answer(text, parse_mode="Markdown", reply_markup=back_to_menu_kb())
+        await message.answer(text, reply_markup=back_to_menu_kb())
     else:
         save_guest(message.from_user, source="Прямой вход")
         text = (
-            "Привет! Это помощник **VR Arena** в Тюмени (ул. Широтная, 112 к.3, МЖК).\n\n"
+            "Привет! Это помощник VR Arena в Тюмени (ул. Широтная, 112 к.3, МЖК).\n\n"
             "Помогу за 30 секунд рассчитать стоимость праздника или записаться на игру. Выбирай 👇"
         )
-        await message.answer(text, parse_mode="Markdown", reply_markup=main_menu_kb())
+        await message.answer(text, reply_markup=main_menu_kb())
+
 
 @dp.callback_query(F.data == "main_menu")
 async def cb_main_menu(callback: types.CallbackQuery, state: FSMContext):
     await state.clear()
-    await callback.message.edit_text(
-        "Выбери нужный раздел 👇",
-        reply_markup=main_menu_kb()
-    )
+    await callback.message.edit_text("Выбери нужный раздел 👇", reply_markup=main_menu_kb())
 
-# Калькулятор: Шаг 1 (Формат)
+
 @dp.callback_query(F.data == "calc_start")
 async def cb_calc_start(callback: types.CallbackQuery):
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -109,7 +111,7 @@ async def cb_calc_start(callback: types.CallbackQuery):
     ])
     await callback.message.edit_text("Какое мероприятие планируете?", reply_markup=kb)
 
-# Калькулятор: Шаг 2 (Кол-во человек)
+
 @dp.callback_query(F.data.startswith("fmt_"))
 async def cb_calc_people(callback: types.CallbackQuery, state: FSMContext):
     event_type = callback.data.split("_")[1]
@@ -122,13 +124,13 @@ async def cb_calc_people(callback: types.CallbackQuery, state: FSMContext):
         [InlineKeyboardButton(text="⬅️ Назад", callback_data="calc_start")]
     ])
     text = (
-        f"Формат: **{event_type}**.\n\n"
-        "Сколько примерно будет участников? *(У нас 10 беспроводных шлемов PICO 4 Ultra: "
-        "до 10 человек играют одновременно, от 11 до 25 — турниром сменами)*."
+        f"Формат: {event_type}.\n\n"
+        "Сколько примерно будет участников? (У нас 10 беспроводных шлемов PICO 4 Ultra: "
+        "до 10 человек играют одновременно, от 11 до 25 — турниром сменами)."
     )
-    await callback.message.edit_text(text, parse_mode="Markdown", reply_markup=kb)
+    await callback.message.edit_text(text, reply_markup=kb)
 
-# Калькулятор: Результат
+
 @dp.callback_query(F.data.startswith("ppl_"))
 async def cb_calc_result(callback: types.CallbackQuery, state: FSMContext):
     ppl = callback.data.split("_")[1]
@@ -138,31 +140,31 @@ async def cb_calc_result(callback: types.CallbackQuery, state: FSMContext):
     if ppl == "10":
         pack = "До 10 чел. (2 часа)"
         text = (
-            f"Отлично! Для формата **{event_type} (до 10 чел.)** подойдёт пакет **«Праздник под ключ» (2 часа)**:\n\n"
-            "• **1 час** командной игры на VR-арене (24 игры на выбор)\n"
-            "• **1 час** в банкетной зоне со столом, чаем и Smart TV **бесплатно**\n"
+            f"Отлично! Для формата {event_type} (до 10 чел.) подойдёт пакет «Праздник под ключ» (2 часа):\n\n"
+            "• 1 час командной игры на VR-арене (24 игры на выбор)\n"
+            "• 1 час в банкетной зоне со столом, чаем и Smart TV бесплатно\n"
             "• Свою пиццу, торт и напитки можно принести с собой без доплат!\n\n"
-            "💰 **Стоимость за всю компанию:**\n"
-            "• В будни (Пн–Чт): **9 000 ₽** *(именинникам скидка 20% = 7 200 ₽)*\n"
-            "• В выходные (Пт–Вс): **11 000 ₽** *(имениннику подарок!)*"
+            "💰 Стоимость за всю компанию:\n"
+            "• В будни (Пн–Чт): 9 000 ₽ (именинникам скидка 20% = 7 200 ₽)\n"
+            "• В выходные (Пт–Вс): 11 000 ₽ (имениннику подарок!)"
         )
     elif ppl == "15":
         pack = "11–15 чел. (3 часа)"
         text = (
-            f"Для формата **{event_type} (11–15 чел.)** проводим **«Большой праздник / Лофт + VR» (3 часа)**:\n\n"
-            "• **3 часа** закрытой площадки (200 м²) с банкетной зоной и большим ТВ\n"
-            "• **1,5–2 часа** на VR-арене турниром сменами по 8–10 человек\n"
+            f"Для формата {event_type} (11–15 чел.) проводим «Большой праздник / Лофт + VR» (3 часа):\n\n"
+            "• 3 часа закрытой площадки (200 м²) с банкетной зоной и большим ТВ\n"
+            "• 1,5–2 часа на VR-арене турниром сменами по 8–10 человек\n"
             "• Своя еда, торт и напитки без ресторанных наценок\n\n"
-            "💰 **Стоимость:** от **15 000 ₽** *(зависит от дня недели)*."
+            "💰 Стоимость: от 15 000 ₽ (зависит от дня недели)."
         )
     else:
         pack = "16–25 чел. (3 часа)"
         text = (
-            f"Для больших групп **{event_type} (16–25 чел.)** делаем **3-часовой командный VR-турнир сменами**:\n\n"
+            f"Для больших групп {event_type} (16–25 чел.) делаем 3-часовой командный VR-турнир сменами:\n\n"
             "• Делим всех на 2–3 команды по 10 человек (пока одна играет, остальные за столом смотрят трансляцию на ТВ)\n"
             "• Банкетная зона открыта все 3 часа, еду и сладости можно принести свои\n"
             "• Награждение грамотами (учителю/организатору бесплатно!)\n\n"
-            "💰 **Стоимость:** от **1 000 ₽ с человека** *(или фикс от 20 000 ₽)*."
+            "💰 Стоимость: от 1 000 ₽ с человека (или фикс от 20 000 ₽)."
         )
 
     await state.update_data(package=f"{event_type} — {pack}")
@@ -170,29 +172,27 @@ async def cb_calc_result(callback: types.CallbackQuery, state: FSMContext):
         [InlineKeyboardButton(text="✅ Проверить даты и забронировать", callback_data="start_booking")],
         [InlineKeyboardButton(text="🔄 Посчитать заново", callback_data="calc_start")]
     ])
-    await callback.message.edit_text(text, parse_mode="Markdown", reply_markup=kb)
+    await callback.message.edit_text(text, reply_markup=kb)
 
-# Запись на одиночную игру
+
 @dp.callback_query(F.data == "book_single")
 async def cb_book_single(callback: types.CallbackQuery, state: FSMContext):
     await state.update_data(package="Открытая игра (1 час)")
     text = (
-        "🎮 **Открытая игра на VR-арене (60 минут):**\n"
-        "• Будни (Пн–Чт): **1 000 ₽ / чел.**\n"
-        "• Выходные (Пт–Вс): **1 300 ₽ / чел.**\n\n"
-        "Напишите, на какую **дату, время и сколько человек** хотите записаться?"
+        "🎮 Открытая игра на VR-арене (60 минут):\n"
+        "• Будни (Пн–Чт): 1 000 ₽ / чел.\n"
+        "• Выходные (Пт–Вс): 1 300 ₽ / чел.\n\n"
+        "Напишите, на какую дату, время и сколько человек хотите записаться?"
     )
     await state.set_state(BookingState.waiting_for_date)
-    await callback.message.edit_text(text, parse_mode="Markdown")
+    await callback.message.edit_text(text)
 
-# Старт бронирования из калькулятора
+
 @dp.callback_query(F.data == "start_booking")
 async def cb_start_booking(callback: types.CallbackQuery, state: FSMContext):
     await state.set_state(BookingState.waiting_for_date)
-    await callback.message.edit_text(
-        "На какую **дату и примерное время** планируете праздник? Напишите сообщением 👇",
-        parse_mode="Markdown"
-    )
+    await callback.message.edit_text("На какую дату и примерное время планируете праздник? Напишите сообщением 👇")
+
 
 @dp.message(BookingState.waiting_for_date)
 async def process_date(message: types.Message, state: FSMContext):
@@ -209,12 +209,26 @@ async def process_date(message: types.Message, state: FSMContext):
         reply_markup=kb
     )
 
+
 @dp.message(BookingState.waiting_for_phone)
 async def process_phone(message: types.Message, state: FSMContext):
     phone = message.contact.phone_number if message.contact else message.text
     data = await state.get_data()
 
     admin_msg = (
-        "🔥 **НОВАЯ ЗАЯВКА ИЗ TELEGRAM-БОТА!**\n\n"
-        f"👤 **Клиент:** {message.from_user.full_name} (@{message.from_user.username or 'нет'})\n"
-        f"📦 **Пакет:** {data.get('package', 'Не указан')}\n"
+        "🔥 НОВАЯ ЗАЯВКА ИЗ TELEGRAM-БОТА!\n\n"
+        f"👤 Клиент: {message.from_user.full_name} (@{message.from_user.username or 'нет'})\n"
+        f"📦 Пакет: {data.get('package', 'Не указан')}\n"
+        f"📅 Дата/время: {data.get('date_info', 'Не указана')}\n"
+        f"📞 Телефон: {phone}"
+    )
+
+    try:
+        await bot.send_message(GROUP_ID, admin_msg)
+    except Exception as e:
+        await bot.send_message(ADMIN_ID, f"⚠️ Не удалось отправить в группу ({e}):\n\n{admin_msg}")
+
+    await message.answer(
+        "✅ Спасибо! Заявка передана администратору VR Arena.\n"
+        "Скоро свяжемся с вами! Если вопрос срочный, звоните: +7 (982) 978-44-80.",
+        reply_markup=ReplyKeyboardRemove()
